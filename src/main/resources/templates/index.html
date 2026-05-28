@@ -1,0 +1,539 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CryptoTracker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg: #050508;
+            --surface: #0c0c12;
+            --border: #16161f;
+            --gold: #f0c040;
+            --gold2: #e8a020;
+            --silver: #a8b0c8;
+            --green: #30e090;
+            --red: #f04060;
+            --text: #e8e8f0;
+            --muted: #44445a;
+            --display: 'Bebas Neue', sans-serif;
+            --mono: 'DM Mono', monospace;
+            --body: 'DM Sans', sans-serif;
+        }
+
+        html, body {
+            min-height: 100vh;
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--body);
+            overflow-x: hidden;
+        }
+
+        /* ── NOISE TEXTURE OVERLAY ── */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.6;
+        }
+
+        /* ── RADIAL GLOW ── */
+        body::after {
+            content: '';
+            position: fixed;
+            top: -30vh;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80vw;
+            height: 60vh;
+            background: radial-gradient(ellipse, rgba(240,192,64,0.06) 0%, transparent 65%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ── TICKER TAPE ── */
+        .ticker {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            overflow: hidden;
+            padding: 0.5rem 0;
+        }
+
+        .ticker-inner {
+            display: flex;
+            gap: 3rem;
+            animation: ticker 20s linear infinite;
+            white-space: nowrap;
+            width: max-content;
+        }
+
+        .ticker-item {
+            font-family: var(--mono);
+            font-size: 0.7rem;
+            color: var(--muted);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .ticker-item span { color: var(--gold); }
+
+        @keyframes ticker {
+            from { transform: translateX(0); }
+            to { transform: translateX(-50%); }
+        }
+
+        /* ── HEADER ── */
+        header {
+            position: relative;
+            z-index: 10;
+            padding: 2.5rem 4rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .logo {
+            display: flex;
+            align-items: baseline;
+            gap: 0.15rem;
+        }
+
+        .logo-main {
+            font-family: var(--display);
+            font-size: 2rem;
+            letter-spacing: 0.05em;
+            color: var(--gold);
+            line-height: 1;
+        }
+
+        .logo-sub {
+            font-family: var(--display);
+            font-size: 2rem;
+            letter-spacing: 0.05em;
+            color: var(--text);
+            line-height: 1;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 2rem;
+        }
+
+        .live-badge {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-family: var(--mono);
+            font-size: 0.65rem;
+            color: var(--green);
+            letter-spacing: 0.1em;
+        }
+
+        .live-dot {
+            width: 7px;
+            height: 7px;
+            background: var(--green);
+            border-radius: 50%;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(48,224,144,0.4); }
+            50% { opacity: 0.7; box-shadow: 0 0 0 5px rgba(48,224,144,0); }
+        }
+
+        .header-time {
+            font-family: var(--mono);
+            font-size: 0.7rem;
+            color: var(--muted);
+        }
+
+        /* ── HERO ── */
+        .hero {
+            position: relative;
+            z-index: 10;
+            padding: 6rem 4rem 4rem;
+            max-width: 900px;
+        }
+
+        .hero-tag {
+            font-family: var(--mono);
+            font-size: 0.65rem;
+            color: var(--gold);
+            letter-spacing: 0.25em;
+            text-transform: uppercase;
+            margin-bottom: 1.5rem;
+            opacity: 0;
+            animation: rise 0.7s 0.1s ease forwards;
+        }
+
+        .hero h1 {
+            font-family: var(--display);
+            font-size: clamp(4rem, 10vw, 8rem);
+            line-height: 0.95;
+            letter-spacing: 0.02em;
+            color: var(--text);
+            opacity: 0;
+            animation: rise 0.7s 0.2s ease forwards;
+        }
+
+        .hero h1 em {
+            font-style: normal;
+            color: var(--gold);
+            display: block;
+        }
+
+        .hero-desc {
+            margin-top: 2rem;
+            font-size: 0.9rem;
+            color: var(--silver);
+            line-height: 1.7;
+            max-width: 480px;
+            opacity: 0;
+            animation: rise 0.7s 0.3s ease forwards;
+        }
+
+        @keyframes rise {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ── FORM SECTION ── */
+        .form-section {
+            position: relative;
+            z-index: 10;
+            padding: 0 4rem 6rem;
+            opacity: 0;
+            animation: rise 0.7s 0.4s ease forwards;
+        }
+
+        .form-label {
+            font-family: var(--mono);
+            font-size: 0.65rem;
+            color: var(--muted);
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            margin-bottom: 0.75rem;
+            display: block;
+        }
+
+        .form-row {
+            display: flex;
+            align-items: stretch;
+            gap: 0;
+            max-width: 680px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            overflow: hidden;
+            transition: border-color 0.3s;
+            background: var(--surface);
+        }
+
+        .form-row:focus-within {
+            border-color: var(--gold);
+            box-shadow: 0 0 0 1px rgba(240,192,64,0.2), 0 8px 40px rgba(240,192,64,0.05);
+        }
+
+        .coin-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: var(--text);
+            font-family: var(--mono);
+            font-size: 0.9rem;
+            padding: 1rem 1.25rem;
+            letter-spacing: 0.02em;
+        }
+
+        .coin-input::placeholder {
+            color: var(--muted);
+            font-size: 0.8rem;
+        }
+
+        .track-btn {
+            background: var(--gold);
+            color: #050508;
+            border: none;
+            padding: 1rem 2rem;
+            font-family: var(--display);
+            font-size: 1.1rem;
+            letter-spacing: 0.08em;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            white-space: nowrap;
+        }
+
+        .track-btn:hover { background: var(--gold2); }
+        .track-btn:active { transform: scale(0.98); }
+
+        .form-hint {
+            margin-top: 0.75rem;
+            font-family: var(--mono);
+            font-size: 0.65rem;
+            color: var(--muted);
+        }
+
+        .form-hint span { color: var(--silver); }
+
+        /* ── DECORATIVE LINE ── */
+        .deco-line {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0 4rem;
+            margin-bottom: 4rem;
+        }
+
+        .deco-line::before, .deco-line::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border);
+        }
+
+        .deco-line span {
+            font-family: var(--mono);
+            font-size: 0.6rem;
+            color: var(--muted);
+            letter-spacing: 0.2em;
+        }
+
+        /* ── SUPPORTED COINS ── */
+        .coins-grid {
+            position: relative;
+            z-index: 10;
+            padding: 0 4rem 6rem;
+            display: flex;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            max-width: 680px;
+        }
+
+        .coin-tag {
+            font-family: var(--mono);
+            font-size: 0.7rem;
+            color: var(--silver);
+            border: 1px solid var(--border);
+            border-radius: 2px;
+            padding: 0.35rem 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: var(--surface);
+        }
+
+        .coin-tag:hover {
+            border-color: var(--gold);
+            color: var(--gold);
+            background: rgba(240,192,64,0.05);
+        }
+
+        /* ── BOTTOM BAR ── */
+        .bottom-bar {
+            position: relative;
+            z-index: 10;
+            border-top: 1px solid var(--border);
+            padding: 1.5rem 4rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .bottom-bar-left {
+            font-family: var(--mono);
+            font-size: 0.65rem;
+            color: var(--muted);
+        }
+
+        .bottom-bar-right {
+            display: flex;
+            gap: 2rem;
+        }
+
+        .bottom-bar-right span {
+            font-family: var(--mono);
+            font-size: 0.65rem;
+            color: var(--muted);
+        }
+
+        /* ── VERTICAL LABEL ── */
+        .vert-label {
+            position: fixed;
+            right: 2rem;
+            top: 50%;
+            transform: translateY(-50%) rotate(90deg);
+            font-family: var(--mono);
+            font-size: 0.6rem;
+            color: var(--border);
+            letter-spacing: 0.3em;
+            z-index: 5;
+        }
+
+        /* ── CORNER ACCENT ── */
+        .corner-accent {
+            position: fixed;
+            bottom: 3rem;
+            left: 4rem;
+            z-index: 5;
+            width: 60px;
+            height: 60px;
+            border-left: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            opacity: 0.5;
+        }
+
+        @media (max-width: 768px) {
+            header { padding: 1.5rem 1.5rem; }
+            .hero { padding: 3rem 1.5rem 2rem; }
+            .form-section { padding: 0 1.5rem 3rem; }
+            .coins-grid { padding: 0 1.5rem 3rem; }
+            .bottom-bar { padding: 1rem 1.5rem; flex-direction: column; gap: 0.5rem; text-align: center; }
+            .vert-label { display: none; }
+            .corner-accent { display: none; }
+            .deco-line { padding: 0 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Ticker -->
+<div class="ticker">
+    <div class="ticker-inner">
+        <div class="ticker-item">BTC <span>$97,420</span></div>
+        <div class="ticker-item">ETH <span>$3,812</span></div>
+        <div class="ticker-item">SOL <span>$182.40</span></div>
+        <div class="ticker-item">BNB <span>$614.20</span></div>
+        <div class="ticker-item">XRP <span>$0.612</span></div>
+        <div class="ticker-item">DOGE <span>$0.182</span></div>
+        <div class="ticker-item">ADA <span>$0.548</span></div>
+        <div class="ticker-item">AVAX <span>$42.10</span></div>
+        <!-- duplicate for seamless loop -->
+        <div class="ticker-item">BTC <span>$97,420</span></div>
+        <div class="ticker-item">ETH <span>$3,812</span></div>
+        <div class="ticker-item">SOL <span>$182.40</span></div>
+        <div class="ticker-item">BNB <span>$614.20</span></div>
+        <div class="ticker-item">XRP <span>$0.612</span></div>
+        <div class="ticker-item">DOGE <span>$0.182</span></div>
+        <div class="ticker-item">ADA <span>$0.548</span></div>
+        <div class="ticker-item">AVAX <span>$42.10</span></div>
+    </div>
+</div>
+
+<!-- Header -->
+<header>
+    <div class="logo">
+        <span class="logo-main">CRYPTO</span>
+        <span class="logo-sub">TRACK</span>
+    </div>
+    <div class="header-right">
+        <div class="live-badge">
+            <div class="live-dot"></div>
+            LIVE PRICES
+        </div>
+        <div class="header-time" id="clock">--:--:--</div>
+    </div>
+</header>
+
+<!-- Hero -->
+<section class="hero">
+    <p class="hero-tag">// Real-time market intelligence</p>
+    <h1>TRACK<em>THE MARKET</em></h1>
+    <p class="hero-desc">
+        Enter any CoinGecko-listed coin ID and get live USD prices with 24-hour performance data — instantly.
+    </p>
+</section>
+
+<!-- Form -->
+<div class="form-section">
+    <label class="form-label">// Enter coin IDs</label>
+    <form action="/track" method="post">
+        <div class="form-row">
+            <input
+                    class="coin-input"
+                    type="text"
+                    name="coins"
+                    placeholder="bitcoin,ethereum,solana"
+                    required
+            />
+            <button type="submit" class="track-btn">TRACK →</button>
+        </div>
+        <p class="form-hint">Separate multiple coins with commas &nbsp;·&nbsp; Use <span>CoinGecko IDs</span></p>
+    </form>
+</div>
+
+<!-- Divider -->
+<div class="deco-line"><span>POPULAR COINS</span></div>
+
+<!-- Coin tags -->
+<div class="coins-grid" id="coinTags">
+    <div class="coin-tag" onclick="addCoin('bitcoin')">bitcoin</div>
+    <div class="coin-tag" onclick="addCoin('ethereum')">ethereum</div>
+    <div class="coin-tag" onclick="addCoin('solana')">solana</div>
+    <div class="coin-tag" onclick="addCoin('binancecoin')">binancecoin</div>
+    <div class="coin-tag" onclick="addCoin('ripple')">ripple</div>
+    <div class="coin-tag" onclick="addCoin('dogecoin')">dogecoin</div>
+    <div class="coin-tag" onclick="addCoin('cardano')">cardano</div>
+    <div class="coin-tag" onclick="addCoin('avalanche-2')">avalanche</div>
+    <div class="coin-tag" onclick="addCoin('chainlink')">chainlink</div>
+    <div class="coin-tag" onclick="addCoin('polkadot')">polkadot</div>
+    <div class="coin-tag" onclick="addCoin('shiba-inu')">shiba-inu</div>
+    <div class="coin-tag" onclick="addCoin('litecoin')">litecoin</div>
+</div>
+
+<!-- Bottom bar -->
+<div class="bottom-bar">
+    <div class="bottom-bar-left">CRYPTOTRACK &nbsp;·&nbsp; POWERED BY COINGECKO API</div>
+    <div class="bottom-bar-right">
+        <span>SPRING BOOT</span>
+        <span>JSOUP</span>
+        <span>THYMELEAF</span>
+    </div>
+</div>
+
+<!-- Decorative -->
+<div class="vert-label">CRYPTOTRACK — MARKET DATA</div>
+<div class="corner-accent"></div>
+
+<script>
+    // Clock
+    function updateClock() {
+        const now = new Date();
+        document.getElementById('clock').textContent =
+            now.toLocaleTimeString('en-US', { hour12: false });
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // Click coin tag → adds to input
+    function addCoin(coin) {
+        const input = document.querySelector('.coin-input');
+        const val = input.value.trim();
+        if (!val) {
+            input.value = coin;
+        } else {
+            const coins = val.split(',').map(c => c.trim()).filter(Boolean);
+            if (!coins.includes(coin)) {
+                coins.push(coin);
+                input.value = coins.join(',');
+            }
+        }
+        input.focus();
+    }
+</script>
+</body>
+</html>
